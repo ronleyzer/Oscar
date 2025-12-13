@@ -282,6 +282,53 @@ class PreProcessingData:
 
         return result_df
 
+    @staticmethod
+    def transform_to_many_to_many_v2(
+            df: pd.DataFrame,
+            col1_name: str,
+            col2_name: str,
+            delimiter: str = '|'
+    ) -> pd.DataFrame:
+        """
+        Faster alternative using explode method (requires pandas >= 0.25).
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            Input DataFrame containing columns with delimited values
+        col1_name : str
+            Name of the first column to expand
+        col2_name : str
+            Name of the second column to expand
+        delimiter : str, optional
+            Delimiter used to separate multiple values (default is '|')
+
+        Returns
+        -------
+        pd.DataFrame
+            Expanded DataFrame with unique combinations
+        """
+
+        # Create a copy to avoid modifying original
+        df_copy = df[[col1_name, col2_name]].copy()
+
+        # Split, strip, and remove duplicates in one go
+        df_copy[col1_name] = df_copy[col1_name].str.split(delimiter).apply(
+            lambda x: list(dict.fromkeys([val.strip() for val in x]))
+        )
+        df_copy[col2_name] = df_copy[col2_name].str.split(delimiter).apply(
+            lambda x: list(dict.fromkeys([val.strip() for val in x]))
+        )
+
+        # Explode both columns sequentially
+        result_df = df_copy.explode(col1_name).explode(col2_name)
+
+        # Remove duplicates and reset index
+        result_df = result_df.drop_duplicates().reset_index(drop=True)
+        result_df.index = result_df.index + 1
+
+        return result_df
+
 
 class RunPreProcess:
     """
@@ -330,6 +377,8 @@ class RunPreProcess:
             new_col=f"next_{ClaimLinesColumns.DATE_SVC.value}"
         )
 
+        cum_cat = 'drug_categories'
+
         drugs_between_diag = self.preprocessor.attach_drugs_between_diagnoses_fast(
             diagnosis_df=next_date,
             drug_df=drug,
@@ -339,7 +388,19 @@ class RunPreProcess:
             drug_member_col=PrescriptionDrugColumns.MEMBER_ID,
             drug_date_col=PrescriptionDrugColumns.DATE_SVC,
             drug_category_col=PrescriptionDrugColumns.DRUG_CATEGORY,
-            output_col_name="drug_categories",
+            output_col_name=cum_cat,
         )
+
+        # Drop null drugs
+        drugs_between_diag = drugs_between_diag[drugs_between_diag[cum_cat].str.strip() != '']
+        drugs_between_diag_sub = drugs_between_diag[[CcsColumns.CCS_3_DESC, cum_cat]]
+
+        drug_diag_mtm = self.preprocessor.transform_to_many_to_many_v2(
+            df=drugs_between_diag_sub,
+            col1_name=CcsColumns.CCS_3_DESC.value,
+            col2_name=cum_cat,
+            delimiter='|'
+        )
+
 
         return drugs_between_diag
