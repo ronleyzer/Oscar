@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 from enum import Enum
-from typing import Dict, Union
+from typing import Dict, Union, List
 
 
 class DataFrameName(str, Enum):
@@ -50,7 +50,6 @@ class PreProcessingData:
         """
         Reads all CSV files in the directory whose filenames (without extension)
         match one of the allowed DataFrameName values.
-
         Returns:
             dict: { "filename": DataFrame, ... }
         """
@@ -86,19 +85,87 @@ class PreProcessingData:
     def drop_dots_from_column(column: pd.Series) -> pd.Series:
         """
         Takes a Pandas Series (a column) and returns it cleaned by removing '.' characters.
-
         Args:
             column: A Pandas Series.
-
         Returns:
             A cleaned Pandas Series with '.' removed.
         """
         if not isinstance(column, pd.Series):
             raise TypeError("Input must be a pandas Series (column).")
-
         cleaned = (column.astype(str).str.replace(".", "", regex=False))
-
         return cleaned
+
+    @staticmethod
+    def add_next_value_column(
+            df: pd.DataFrame,
+            id_col: Union[str, Enum],
+            value_col: Union[str, Enum],
+            new_col: str = "next_value"
+    ) -> pd.DataFrame:
+        """
+        Adds a new column containing the *next* value of `value_col`,
+        grouped by `id_col`, ordered by the natural row order.
+
+        Args:
+            df: Input DataFrame.
+            id_col: Column (or Enum) identifying the group.
+            value_col: Column (or Enum) for which the next value should be computed.
+            new_col: Name of the output column to create.
+
+        Returns:
+            A new DataFrame with the additional `new_col` column.
+        """
+
+        # normalize Enum → string if needed
+        def col_name(c):
+            return c.value if isinstance(c, Enum) else str(c)
+
+        id_col = col_name(id_col)
+        value_col = col_name(value_col)
+
+        # group by ID and shift UP by 1 → gives next row's value
+        df[new_col] = df.groupby(id_col)[value_col].shift(-1)
+
+        return df
+
+    @staticmethod
+    def group_text_by_id_and_date(df: pd.DataFrame, id_col: str, date_col: str, text_cols: List[str], sep: str = " | "):
+        """
+        Groups multiple text columns for the same (ID, date), joining values like 'a | b | c'
+        WITHOUT using lambda.
+
+        Parameters:
+            df        : input DataFrame
+            id_col    : ID column name
+            date_col  : date column name
+            text_cols : list of text column names to aggregate
+            sep       : separator used when concatenating text values
+
+        Returns:
+            A DataFrame with one row per (ID, date) and aggregated text columns.
+        """
+
+        df = df.copy()
+        df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
+
+        # Ensure text_cols is a list
+        if isinstance(text_cols, str):
+            text_cols = [text_cols]
+
+        # Remove duplicates across all key columns
+        df = df.drop_duplicates(subset=[id_col, date_col] + text_cols)
+
+        # Build aggregation dictionary:
+        # each text column aggregated using sep.join
+        agg_dict = {col: sep.join for col in text_cols}
+
+        grouped = (
+            df.groupby([id_col, date_col])
+            .agg(agg_dict)  # NO lambda
+            .reset_index()
+        )
+
+        return grouped
 
 
 class RunPreProcess:
@@ -113,9 +180,42 @@ class RunPreProcess:
         self.preprocessor = PreProcessingData(directory_name)
 
     def run(
-        self
+            self
     ) -> pd.DataFrame:
         csv_data = self.preprocessor.read_all_csvs()
-        csv_data[DataFrameName.CLAIM_LINES][ClaimLinesColumns.DIAG1] = self.preprocessor.drop_dots_from_column(csv_data[DataFrameName.CLAIM_LINES][ClaimLinesColumns.DIAG1])
-        merged_df = csv_data[DataFrameName.CLAIM_LINES].merge(csv_data[DataFrameName.CCS], left_on=ClaimLinesColumns.DIAG1, right_on=CcsColumns.DIAG, how="left")
+        claim = csv_data[DataFrameName.CLAIM_LINES.value]
+        drug = csv_data[DataFrameName.PRESCRIPTION_DRUG.value]
+        ccs = csv_data[DataFrameName.CCS.value]
+
+        selected_ids = ["M0248191", "M0000001"]
+
+        claim = claim[claim[ClaimLinesColumns.MEMBER_ID].isin(selected_ids)]
+        drug = drug[drug[PrescriptionDrugColumns.MEMBER_ID].isin(selected_ids)][
+            [PrescriptionDrugColumns.MEMBER_ID.value,
+             PrescriptionDrugColumns.DATE_SVC.value,
+             PrescriptionDrugColumns.DRUG_CATEGORY]]
+
+        claim[ClaimLinesColumns.DIAG1.value] = self.preprocessor.drop_dots_from_column(
+            claim[ClaimLinesColumns.DIAG1.value])
+
+        merged_df = claim.merge(ccs,
+                                left_on=ClaimLinesColumns.DIAG1.value,
+                                right_on=CcsColumns.DIAG.value,
+                                how="left")
+
+        group_diag = self.preprocessor.group_text_by_id_and_date(
+            df=merged_df,
+            id_col=ClaimLinesColumns.MEMBER_ID.value,
+            date_col=ClaimLinesColumns.DATE_SVC.value,
+            text_cols=[ClaimLinesColumns.DIAG1.value, CcsColumns.CCS_3_DESC.value],
+        )
+
+        next_date = self.preprocessor.add_next_value_column(
+            df=group_diag,
+            id_col=ClaimLinesColumns.MEMBER_ID.value,
+            value_col=ClaimLinesColumns.DATE_SVC.value,
+            new_col=f"next_{ClaimLinesColumns.DATE_SVC.value}"
+        )
+
+
         return merged_df
