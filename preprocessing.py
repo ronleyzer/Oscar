@@ -215,6 +215,12 @@ class PreProcessingData:
         drug_date = self._col_val(drug_date_col)
         drug_category = self._col_val(drug_category_col)
 
+        drug_df[PrescriptionDrugColumns.DATE_SVC] = pd.to_datetime(drug_df[PrescriptionDrugColumns.DATE_SVC], format='%Y-%m-%d', errors='coerce')
+
+        drug_df = drug_df.sort_values(
+            by=[PrescriptionDrugColumns.MEMBER_ID.value, PrescriptionDrugColumns.DATE_SVC.value]
+        ).reset_index(drop=True)
+
         # Create copies to avoid modifying originals
         result_df = diagnosis_df.copy()
         drug_df_copy = drug_df[[drug_member, drug_date, drug_category]].copy()
@@ -323,12 +329,6 @@ class RunPreProcess:
             value_col=ClaimLinesColumns.DATE_SVC.value,
             new_col=f"next_{ClaimLinesColumns.DATE_SVC.value}"
         )
-
-        drug[PrescriptionDrugColumns.DATE_SVC] = pd.to_datetime(drug[PrescriptionDrugColumns.DATE_SVC], format='%Y-%m-%d', errors='coerce')
-
-        drug = drug.sort_values(
-            by=[PrescriptionDrugColumns.MEMBER_ID.value, PrescriptionDrugColumns.DATE_SVC.value]
-        ).reset_index(drop=True)
 
         drugs_between_diag = self.preprocessor.attach_drugs_between_diagnoses_fast(
             diagnosis_df=next_date,
