@@ -7,7 +7,7 @@ from typing import Dict, Union, List
 class DataFrameName(str, Enum):
     CCS = "ccs"
     CLAIM_LINES = "claim_lines"
-    PRESCRIPTION_DRUG = "prescription_drugs"  # file base name: 'prescription_drug.csv'
+    PRESCRIPTION_DRUG = "prescription_drugs"
 
 
 class CcsColumns(str, Enum):
@@ -62,7 +62,7 @@ class PreProcessingData:
             if not file.lower().endswith(".csv"):
                 continue
 
-            base_name = os.path.splitext(file)[0].lower()  # <-- base name only
+            base_name = os.path.splitext(file)[0].lower()
 
             if base_name not in self.allowed_names:
                 raise ValueError(
@@ -116,14 +116,12 @@ class PreProcessingData:
             A new DataFrame with the additional `new_col` column.
         """
 
-        # normalize Enum → string if needed
         def col_name(c):
             return c.value if isinstance(c, Enum) else str(c)
 
         id_col = col_name(id_col)
         value_col = col_name(value_col)
 
-        # group by ID and shift UP by 1 → gives next row's value
         df[new_col] = df.groupby(id_col)[value_col].shift(-1)
 
         return df
@@ -148,20 +146,16 @@ class PreProcessingData:
         df = df.copy()
         df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
 
-        # Ensure text_cols is a list
         if isinstance(text_cols, str):
             text_cols = [text_cols]
 
-        # Remove duplicates across all key columns
         df = df.drop_duplicates(subset=[id_col, date_col] + text_cols)
 
-        # Build aggregation dictionary:
-        # each text column aggregated using sep.join
         agg_dict = {col: sep.join for col in text_cols}
 
         grouped = (
             df.groupby([id_col, date_col])
-            .agg(agg_dict)  # NO lambda
+            .agg(agg_dict)
             .reset_index()
         )
 
@@ -183,7 +177,6 @@ class PreProcessingData:
             drug_date_col: ColumnLike,
             drug_category_col: ColumnLike,
             output_col_name: str = "drug_categories",
-            date_format: str = '%d/%m/%Y'
     ) -> pd.DataFrame:
         """
         Efficiently adds all drugs taken between consecutive diagnosis dates for each member.
@@ -208,9 +201,6 @@ class PreProcessingData:
             Column name for drug category in drug_df
         output_col_name : str
             Name for the output column containing concatenated drugs
-        date_format : str
-            Format string for parsing dates (default: '%d/%m/%Y')
-
         Returns:
         --------
         pd.DataFrame
@@ -233,15 +223,6 @@ class PreProcessingData:
         orig_diag_date = result_df[diag_date].copy()
         orig_next_date = result_df[diag_next_date].copy()
 
-        # Convert dates to datetime
-        result_df[diag_date] = pd.to_datetime(result_df[diag_date], format=date_format)
-        result_df[diag_next_date] = pd.to_datetime(
-            result_df[diag_next_date],
-            format=date_format,
-            errors='coerce'
-        )
-        drug_df_copy[drug_date] = pd.to_datetime(drug_df_copy[drug_date])
-
         # Add index to preserve original order
         result_df['_orig_idx'] = result_df.index
 
@@ -261,7 +242,7 @@ class PreProcessingData:
         )
 
         # Filter: drug_date must be > diag_date AND < next_date (or any date if next_date is NaN)
-        mask = (merged['_drug_date'] > merged[diag_date])
+        mask = (merged['_drug_date'] >= merged[diag_date])
         mask &= (merged['_drug_date'] < merged[diag_next_date]) | (merged[diag_next_date].isna())
 
         drugs_filtered = merged[mask]
@@ -307,9 +288,7 @@ class RunPreProcess:
     def __init__(self, directory_name: str):
         self.preprocessor = PreProcessingData(directory_name)
 
-    def run(
-            self
-    ) -> pd.DataFrame:
+    def run(self) -> pd.DataFrame:
         csv_data = self.preprocessor.read_all_csvs()
         claim = csv_data[DataFrameName.CLAIM_LINES.value]
         drug = csv_data[DataFrameName.PRESCRIPTION_DRUG.value]
@@ -321,7 +300,7 @@ class RunPreProcess:
         drug = drug[drug[PrescriptionDrugColumns.MEMBER_ID].isin(selected_ids)][
             [PrescriptionDrugColumns.MEMBER_ID.value,
              PrescriptionDrugColumns.DATE_SVC.value,
-             PrescriptionDrugColumns.DRUG_CATEGORY]]
+             PrescriptionDrugColumns.DRUG_CATEGORY.value]]
 
         claim[ClaimLinesColumns.DIAG1.value] = self.preprocessor.drop_dots_from_column(
             claim[ClaimLinesColumns.DIAG1.value])
@@ -345,20 +324,22 @@ class RunPreProcess:
             new_col=f"next_{ClaimLinesColumns.DATE_SVC.value}"
         )
 
+        drug[PrescriptionDrugColumns.DATE_SVC] = pd.to_datetime(drug[PrescriptionDrugColumns.DATE_SVC], format='%Y-%m-%d', errors='coerce')
+
         drug = drug.sort_values(
-            by=[PrescriptionDrugColumns.MEMBER_ID.value, PrescriptionDrugColumns.DATE_SVC.value]).reset_index(drop=True)
+            by=[PrescriptionDrugColumns.MEMBER_ID.value, PrescriptionDrugColumns.DATE_SVC.value]
+        ).reset_index(drop=True)
 
         drugs_between_diag = self.preprocessor.attach_drugs_between_diagnoses_fast(
             diagnosis_df=next_date,
             drug_df=drug,
             diag_member_col=ClaimLinesColumns.MEMBER_ID,
             diag_date_col=ClaimLinesColumns.DATE_SVC,
-            diag_next_date_col="next_date_svc",  # Can use string if no enum exists
+            diag_next_date_col="next_date_svc",
             drug_member_col=PrescriptionDrugColumns.MEMBER_ID,
             drug_date_col=PrescriptionDrugColumns.DATE_SVC,
             drug_category_col=PrescriptionDrugColumns.DRUG_CATEGORY,
             output_col_name="drug_categories",
-            date_format='%d/%m/%Y'
         )
 
-        return merged_df
+        return drugs_between_diag
