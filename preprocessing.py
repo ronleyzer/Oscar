@@ -2,6 +2,7 @@ import os
 import pandas as pd
 from enum import Enum
 from typing import Dict, Union, List
+from tqdm import tqdm
 
 
 class DataFrameName(str, Enum):
@@ -151,11 +152,10 @@ class PreProcessingData:
 
         df = df.drop_duplicates(subset=[id_col, date_col] + text_cols)
 
-        agg_dict = {col: sep.join for col in text_cols}
-
+        tqdm.pandas(desc="Grouping text by ID and date")
         grouped = (
             df.groupby([id_col, date_col])
-            .agg(agg_dict)
+            .progress_apply(lambda g: pd.Series({col: sep.join(g[col].dropna().astype(str)) for col in text_cols}))
             .reset_index()
         )
 
@@ -297,41 +297,30 @@ class PreProcessingData:
         for drugs in df[drug_col].dropna():
             all_drugs_set.update(d.strip() for d in str(drugs).split(delimiter))
         all_drugs = sorted(all_drugs_set)
-        drug_to_idx = {drug: idx for idx, drug in enumerate(all_drugs)}
 
-        # Build result lists directly
-        result_data = {col: [] for col in id_cols + [diagnosis_col] + all_drugs}
+        # Vectorized approach
+        df_exploded = df.copy()
+        df_exploded[diagnosis_col] = df_exploded[diagnosis_col].apply(
+            lambda x: [d.strip() for d in str(x).split(delimiter)]
+        )
+        df_exploded = df_exploded.explode(diagnosis_col)
 
-        # Process each row
-        for _, row in df.iterrows():
-            # Get ID values
-            id_values = {col: row[col] for col in id_cols}
+        # Vectorized one-hot encoding for drugs
+        def encode_drugs(drug_string):
+            drugs_present = set(d.strip() for d in str(drug_string).split(delimiter))
+            return [1 if drug in drugs_present else 0 for drug in all_drugs]
 
-            # Split diagnoses and drugs
-            diagnoses = [d.strip() for d in str(row[diagnosis_col]).split(delimiter)]
-            drugs_present = set(d.strip() for d in str(row[drug_col]).split(delimiter))
+        tqdm.pandas(desc="Encoding drugs")
+        drug_encoded = df[drug_col].progress_apply(encode_drugs)
 
-            # Create binary vector for drugs
-            drug_vector = [0] * len(all_drugs)
-            for drug in drugs_present:
-                if drug in drug_to_idx:
-                    drug_vector[drug_to_idx[drug]] = 1
+        # Create drug columns DataFrame
+        drug_df = pd.DataFrame(drug_encoded.tolist(), columns=all_drugs, index=df.index)
 
-            # Add one row for each diagnosis with same drug pattern
-            for diagnosis in diagnoses:
-                # Add ID columns
-                for col in id_cols:
-                    result_data[col].append(id_values[col])
-
-                # Add diagnosis
-                result_data[diagnosis_col].append(diagnosis)
-
-                # Add drug one-hot values
-                for drug, value in zip(all_drugs, drug_vector):
-                    result_data[drug].append(value)
-
-        # Create DataFrame
-        result_df = pd.DataFrame(result_data)
+        # Combine with exploded diagnosis data
+        result_df = pd.concat([
+            df_exploded[id_cols + [diagnosis_col]].reset_index(drop=True),
+            drug_df.loc[df_exploded.index].reset_index(drop=True)
+        ], axis=1)
 
         # Set index to start from 1
         result_df.index = result_df.index + 1
@@ -356,9 +345,9 @@ class RunPreProcess:
         drug = csv_data[DataFrameName.PRESCRIPTION_DRUG.value]
         ccs = csv_data[DataFrameName.CCS.value]
 
-        selected_ids = ["M0248191", "M0000001"]
-        claim = claim[claim[ClaimLinesColumns.MEMBER_ID].isin(selected_ids)]
-        drug = drug[drug[PrescriptionDrugColumns.MEMBER_ID].isin(selected_ids)]
+        # selected_ids = ["M0248191", "M0000001"]
+        # claim = claim[claim[ClaimLinesColumns.MEMBER_ID].isin(selected_ids)]
+        # drug = drug[drug[PrescriptionDrugColumns.MEMBER_ID].isin(selected_ids)]
 
         drug = drug[[PrescriptionDrugColumns.MEMBER_ID.value,
                      PrescriptionDrugColumns.DATE_SVC.value,
