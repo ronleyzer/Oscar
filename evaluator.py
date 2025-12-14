@@ -66,8 +66,10 @@ class Evaluator:
         y_proba = self.model.predict_proba(X)
 
         # Generate top-k predictions
+        n_samples = X.shape[0]
         top_k_preds = []
-        for i in tqdm(range(len(X)), desc="  Generating predictions", leave=False):
+
+        for i in tqdm(range(n_samples), desc="  Generating predictions", leave=False):
             top_k_indices = np.argsort(y_proba[i])[-self.top_k:][::-1]
 
             sample_preds = []
@@ -108,8 +110,8 @@ class Evaluator:
             Metrics.TOP_K_ACC.value: top_k_accuracy_score(
                 y_true, y_proba, k=self.top_k
             ),
-            Metrics.F1_MACRO.value: f1_score(y_true, y_pred, average='macro'),
-            Metrics.F1_WEIGHTED.value: f1_score(y_true, y_pred, average='weighted'),
+            Metrics.F1_MACRO.value: f1_score(y_true, y_pred, average='macro', zero_division=0),
+            Metrics.F1_WEIGHTED.value: f1_score(y_true, y_pred, average='weighted', zero_division=0),
             Metrics.PRECISION_MACRO.value: precision_score(
                 y_true, y_pred, average='macro', zero_division=0
             ),

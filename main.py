@@ -1,3 +1,4 @@
+import warnings
 from pathlib import Path
 from typing import Tuple
 import pandas as pd
@@ -8,6 +9,8 @@ from data_processor import DataProcessor
 from model_trainer import ModelTrainer
 from evaluator import Evaluator
 from visualizer import Visualizer
+
+warnings.filterwarnings('ignore', message='X does not have valid feature names')
 
 
 def main(

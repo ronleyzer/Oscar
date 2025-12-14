@@ -10,7 +10,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import MultiLabelBinarizer, LabelEncoder
 from tqdm import tqdm
 
-from config import Columns, Config
+from config import Columns
 
 
 class DataProcessor:
@@ -82,7 +82,7 @@ class DataProcessor:
         mlb = MultiLabelBinarizer()
         X = mlb.fit_transform(tqdm(drug_lists, desc="  Encoding drugs", leave=False))
 
-        # Convert to float32 and sparse (FIXED)
+        # Convert to float32 and sparse
         X = X.astype(np.float32)
         X = csr_matrix(X)
 
@@ -119,7 +119,7 @@ class DataProcessor:
         # Transform with existing MLB
         X = mlb.transform(drug_lists)
 
-        # Convert to float32 and sparse (FIXED)
+        # Convert to float32 and sparse
         X = X.astype(np.float32)
         X = csr_matrix(X)
 
@@ -132,7 +132,7 @@ class DataProcessor:
         # Filter to only diagnoses seen during training
         known_diagnoses = set(le.classes_)
         y_lists_filtered = [
-            [diag for diag_list in [diag_list] for diag in diag_list if diag in known_diagnoses]
+            [diag for diag in diag_list if diag in known_diagnoses]
             for diag_list in y_lists
         ]
 
