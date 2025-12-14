@@ -357,12 +357,12 @@ class RunPreProcess:
         ccs = csv_data[DataFrameName.CCS.value]
 
         selected_ids = ["M0248191", "M0000001"]
-
         claim = claim[claim[ClaimLinesColumns.MEMBER_ID].isin(selected_ids)]
-        drug = drug[drug[PrescriptionDrugColumns.MEMBER_ID].isin(selected_ids)][
-            [PrescriptionDrugColumns.MEMBER_ID.value,
-             PrescriptionDrugColumns.DATE_SVC.value,
-             PrescriptionDrugColumns.DRUG_CATEGORY.value]]
+        drug = drug[drug[PrescriptionDrugColumns.MEMBER_ID].isin(selected_ids)]
+
+        drug = drug[[PrescriptionDrugColumns.MEMBER_ID.value,
+                     PrescriptionDrugColumns.DATE_SVC.value,
+                     PrescriptionDrugColumns.DRUG_CATEGORY.value]]
 
         claim[ClaimLinesColumns.DIAG1.value] = self.preprocessor.drop_dots_from_column(
             claim[ClaimLinesColumns.DIAG1.value])
@@ -414,3 +414,9 @@ class RunPreProcess:
                                                                                      ClaimLinesColumns.DATE_SVC.value])
 
         return drug_diag_ohe
+
+
+if __name__ == '__main__':
+    runner = RunPreProcess("input_data")
+    drug_diag_ohe = runner.run()
+    drug_diag_ohe.to_csv("/Users/ron/PycharmProjects/Oscar/outputs/drug_diag_ohe.csv")
