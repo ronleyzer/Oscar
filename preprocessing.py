@@ -215,7 +215,8 @@ class PreProcessingData:
         drug_date = self._col_val(drug_date_col)
         drug_category = self._col_val(drug_category_col)
 
-        drug_df[PrescriptionDrugColumns.DATE_SVC] = pd.to_datetime(drug_df[PrescriptionDrugColumns.DATE_SVC], format='%Y-%m-%d', errors='coerce')
+        drug_df[PrescriptionDrugColumns.DATE_SVC] = pd.to_datetime(drug_df[PrescriptionDrugColumns.DATE_SVC],
+                                                                   format='%Y-%m-%d', errors='coerce')
 
         drug_df = drug_df.sort_values(
             by=[PrescriptionDrugColumns.MEMBER_ID.value, PrescriptionDrugColumns.DATE_SVC.value]
@@ -283,48 +284,56 @@ class PreProcessingData:
         return result_df
 
     @staticmethod
-    def transform_to_many_to_many_v2(
+    def fast_one_hot_diagnosis_drugs_optimized(
             df: pd.DataFrame,
-            col1_name: str,
-            col2_name: str,
+            diagnosis_col: str = 'ccs_3_desc',
+            drug_col: str = 'drug_categories',
+            id_cols: List[str] = ['member_id', 'date_svc'],
             delimiter: str = '|'
     ) -> pd.DataFrame:
-        """
-        Faster alternative using explode method (requires pandas >= 0.25).
 
-        Parameters
-        ----------
-        df : pd.DataFrame
-            Input DataFrame containing columns with delimited values
-        col1_name : str
-            Name of the first column to expand
-        col2_name : str
-            Name of the second column to expand
-        delimiter : str, optional
-            Delimiter used to separate multiple values (default is '|')
+        # Pre-compute all unique drugs
+        all_drugs_set = set()
+        for drugs in df[drug_col].dropna():
+            all_drugs_set.update(d.strip() for d in str(drugs).split(delimiter))
+        all_drugs = sorted(all_drugs_set)
+        drug_to_idx = {drug: idx for idx, drug in enumerate(all_drugs)}
 
-        Returns
-        -------
-        pd.DataFrame
-            Expanded DataFrame with unique combinations
-        """
+        # Build result lists directly
+        result_data = {col: [] for col in id_cols + [diagnosis_col] + all_drugs}
 
-        # Create a copy to avoid modifying original
-        df_copy = df[[col1_name, col2_name]].copy()
+        # Process each row
+        for _, row in df.iterrows():
+            # Get ID values
+            id_values = {col: row[col] for col in id_cols}
 
-        # Split, strip, and remove duplicates in one go
-        df_copy[col1_name] = df_copy[col1_name].str.split(delimiter).apply(
-            lambda x: list(dict.fromkeys([val.strip() for val in x]))
-        )
-        df_copy[col2_name] = df_copy[col2_name].str.split(delimiter).apply(
-            lambda x: list(dict.fromkeys([val.strip() for val in x]))
-        )
+            # Split diagnoses and drugs
+            diagnoses = [d.strip() for d in str(row[diagnosis_col]).split(delimiter)]
+            drugs_present = set(d.strip() for d in str(row[drug_col]).split(delimiter))
 
-        # Explode both columns sequentially
-        result_df = df_copy.explode(col1_name).explode(col2_name)
+            # Create binary vector for drugs
+            drug_vector = [0] * len(all_drugs)
+            for drug in drugs_present:
+                if drug in drug_to_idx:
+                    drug_vector[drug_to_idx[drug]] = 1
 
-        # Remove duplicates and reset index
-        result_df = result_df.drop_duplicates().reset_index(drop=True)
+            # Add one row for each diagnosis with same drug pattern
+            for diagnosis in diagnoses:
+                # Add ID columns
+                for col in id_cols:
+                    result_data[col].append(id_values[col])
+
+                # Add diagnosis
+                result_data[diagnosis_col].append(diagnosis)
+
+                # Add drug one-hot values
+                for drug, value in zip(all_drugs, drug_vector):
+                    result_data[drug].append(value)
+
+        # Create DataFrame
+        result_df = pd.DataFrame(result_data)
+
+        # Set index to start from 1
         result_df.index = result_df.index + 1
 
         return result_df
@@ -377,7 +386,7 @@ class RunPreProcess:
             new_col=f"next_{ClaimLinesColumns.DATE_SVC.value}"
         )
 
-        cum_cat = 'drug_categories'
+        cum_drugs = 'drug_categories'
 
         drugs_between_diag = self.preprocessor.attach_drugs_between_diagnoses_fast(
             diagnosis_df=next_date,
@@ -388,19 +397,20 @@ class RunPreProcess:
             drug_member_col=PrescriptionDrugColumns.MEMBER_ID,
             drug_date_col=PrescriptionDrugColumns.DATE_SVC,
             drug_category_col=PrescriptionDrugColumns.DRUG_CATEGORY,
-            output_col_name=cum_cat,
+            output_col_name=cum_drugs,
         )
 
         # Drop null drugs
-        drugs_between_diag = drugs_between_diag[drugs_between_diag[cum_cat].str.strip() != '']
-        drugs_between_diag_sub = drugs_between_diag[[CcsColumns.CCS_3_DESC, cum_cat]]
+        drugs_between_diag = drugs_between_diag[drugs_between_diag[cum_drugs].str.strip() != '']
+        drugs_between_diag_sub = drugs_between_diag[[ClaimLinesColumns.MEMBER_ID.value,
+                                                     ClaimLinesColumns.DATE_SVC.value,
+                                                     CcsColumns.CCS_3_DESC, cum_drugs]]
 
-        drug_diag_mtm = self.preprocessor.transform_to_many_to_many_v2(
-            df=drugs_between_diag_sub,
-            col1_name=CcsColumns.CCS_3_DESC.value,
-            col2_name=cum_cat,
-            delimiter='|'
-        )
+        drug_diag_ohe = self.preprocessor.fast_one_hot_diagnosis_drugs_optimized(drugs_between_diag_sub,
+                                                                                 diagnosis_col=CcsColumns.CCS_3_DESC.value,
+                                                                                 drug_col=cum_drugs,
+                                                                                 id_cols=[
+                                                                                     ClaimLinesColumns.MEMBER_ID.value,
+                                                                                     ClaimLinesColumns.DATE_SVC.value])
 
-
-        return drugs_between_diag
+        return drug_diag_ohe
