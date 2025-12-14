@@ -4,39 +4,7 @@ from enum import Enum
 from typing import Dict, Union, List
 from tqdm import tqdm
 
-
-class DataFrameName(str, Enum):
-    CCS = "ccs"
-    CLAIM_LINES = "claim_lines"
-    PRESCRIPTION_DRUG = "prescription_drugs"
-
-
-class CcsColumns(str, Enum):
-    DIAG = "diag"
-    DIAG_DESC = "diag_desc"
-    CCS_1_DESC = "ccs_1_desc"
-    CCS_2_DESC = "ccs_2_desc"
-    CCS_3_DESC = "ccs_3_desc"
-
-
-class ClaimLinesColumns(str, Enum):
-    RECORD_ID = "record_id"
-    MEMBER_ID = "member_id"
-    DATE_SVC = "date_svc"
-    DIAG1 = "diag1"
-
-
-class PrescriptionDrugColumns(str, Enum):
-    RECORD_ID = "record_id"
-    MEMBER_ID = "member_id"
-    DATE_SVC = "date_svc"
-    NDC = "ndc"
-    DRUG_CATEGORY = "drug_category"
-    DRUG_GROUP = "drug_group"
-    DRUG_CLASS = "drug_class"
-
-
-ColumnLike = Union[str, Enum]
+from schemas import DataFrameName, ColumnLike, PrescriptionDrugColumns, ClaimLinesColumns, CcsColumns
 
 
 class PreProcessingData:
@@ -395,17 +363,10 @@ class RunPreProcess:
                                                      ClaimLinesColumns.DATE_SVC.value,
                                                      CcsColumns.CCS_1_DESC, cum_drugs]]
 
-        drug_diag_ohe = self.preprocessor.fast_one_hot_diagnosis_drugs_optimized(drugs_between_diag_sub,
-                                                                                 diagnosis_col=CcsColumns.CCS_1_DESC.value,
-                                                                                 drug_col=cum_drugs,
-                                                                                 id_cols=[
-                                                                                     ClaimLinesColumns.MEMBER_ID.value,
-                                                                                     ClaimLinesColumns.DATE_SVC.value])
-
-        return drug_diag_ohe
+        return drugs_between_diag_sub
 
 
 if __name__ == '__main__':
     runner = RunPreProcess("input_data")
     drug_diag_ohe = runner.run()
-    drug_diag_ohe.to_csv("/Users/ron/PycharmProjects/Oscar/outputs/drug_diag_ohe.csv")
+    drug_diag_ohe.to_csv("/Users/ron/PycharmProjects/Oscar/outputs/drug_diag.csv")
