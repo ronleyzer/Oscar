@@ -286,7 +286,7 @@ class PreProcessingData:
     @staticmethod
     def fast_one_hot_diagnosis_drugs_optimized(
             df: pd.DataFrame,
-            diagnosis_col: str = 'ccs_3_desc',
+            diagnosis_col: str = 'ccs_1_desc',
             drug_col: str = 'drug_categories',
             id_cols: List[str] = ['member_id', 'date_svc'],
             delimiter: str = '|'
@@ -365,7 +365,7 @@ class RunPreProcess:
             df=merged_df,
             id_col=ClaimLinesColumns.MEMBER_ID.value,
             date_col=ClaimLinesColumns.DATE_SVC.value,
-            text_cols=[ClaimLinesColumns.DIAG1.value, CcsColumns.CCS_3_DESC.value],
+            text_cols=[ClaimLinesColumns.DIAG1.value, CcsColumns.CCS_1_DESC.value],
         )
 
         next_date = self.preprocessor.add_next_value_column(
@@ -393,10 +393,10 @@ class RunPreProcess:
         drugs_between_diag = drugs_between_diag[drugs_between_diag[cum_drugs].str.strip() != '']
         drugs_between_diag_sub = drugs_between_diag[[ClaimLinesColumns.MEMBER_ID.value,
                                                      ClaimLinesColumns.DATE_SVC.value,
-                                                     CcsColumns.CCS_3_DESC, cum_drugs]]
+                                                     CcsColumns.CCS_1_DESC, cum_drugs]]
 
         drug_diag_ohe = self.preprocessor.fast_one_hot_diagnosis_drugs_optimized(drugs_between_diag_sub,
-                                                                                 diagnosis_col=CcsColumns.CCS_3_DESC.value,
+                                                                                 diagnosis_col=CcsColumns.CCS_1_DESC.value,
                                                                                  drug_col=cum_drugs,
                                                                                  id_cols=[
                                                                                      ClaimLinesColumns.MEMBER_ID.value,
