@@ -2,13 +2,12 @@
 # model_trainer.py
 # ============================================================
 
-from typing import Dict, Optional
+from typing import Dict
 import numpy as np
 from scipy.sparse import csr_matrix
-from lightgbm import LGBMClassifier, log_evaluation
+from lightgbm import LGBMClassifier
 from sklearn.model_selection import StratifiedKFold
 from tqdm import tqdm
-from lightgbm import early_stopping
 
 from config import Metrics, ModelParams, Config
 
@@ -56,7 +55,7 @@ class ModelTrainer:
             colsample_bytree=colsample_bytree,
             reg_alpha=reg_alpha,
             reg_lambda=reg_lambda,
-            class_weight='balanced',
+            class_weight=None,
             random_state=random_state,
             n_jobs=n_jobs,
             verbose=-1
