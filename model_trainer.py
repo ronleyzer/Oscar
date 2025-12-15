@@ -2,12 +2,13 @@
 # model_trainer.py
 # ============================================================
 
-from typing import Dict
+from typing import Dict, Optional
 import numpy as np
 from scipy.sparse import csr_matrix
-from lightgbm import LGBMClassifier
-from sklearn.model_selection import cross_val_score, StratifiedKFold
+from lightgbm import LGBMClassifier, log_evaluation
+from sklearn.model_selection import StratifiedKFold
 from tqdm import tqdm
+from lightgbm import early_stopping
 
 from config import Metrics, ModelParams, Config
 

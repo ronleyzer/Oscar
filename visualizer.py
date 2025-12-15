@@ -11,7 +11,6 @@ import seaborn as sns
 from scipy.sparse import csr_matrix
 from sklearn.preprocessing import LabelEncoder, MultiLabelBinarizer
 from lightgbm import LGBMClassifier
-from tqdm import tqdm
 
 from config import Metrics, FileNames
 from evaluator import Evaluator
@@ -296,7 +295,7 @@ class Visualizer:
             label_encoder=self.le,
             mlb_drugs=self.mlb,
             top_k=5,
-            prob_threshold=0.5
+            prob_threshold=0.001
         )
 
         figures = []

@@ -44,15 +44,15 @@ class Metrics(Enum):
 
 class ModelParams(Enum):
     """Model hyperparameters to prevent overfitting."""
-    N_ESTIMATORS = 150
-    MAX_DEPTH = 12
-    LEARNING_RATE = 0.05
-    MIN_CHILD_SAMPLES = 30
-    NUM_LEAVES = 31
+    N_ESTIMATORS = 500
+    MAX_DEPTH = 9
+    LEARNING_RATE = 0.02
+    MIN_CHILD_SAMPLES = 60
+    NUM_LEAVES = 61
     SUBSAMPLE = 0.8
     COLSAMPLE_BYTREE = 0.8
-    REG_ALPHA = 0.1
-    REG_LAMBDA = 0.1
+    REG_ALPHA = 0.01
+    REG_LAMBDA = 0.01
 
 
 class FileNames(Enum):

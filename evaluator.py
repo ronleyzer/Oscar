@@ -29,7 +29,7 @@ class Evaluator:
             label_encoder: LabelEncoder,
             mlb_drugs: MultiLabelBinarizer,
             top_k: int = 5,
-            prob_threshold: float = 0.5
+            prob_threshold: float = 0.001
     ):
         """
         Initialize evaluator.
@@ -46,6 +46,18 @@ class Evaluator:
         self.mlb = mlb_drugs
         self.top_k = top_k
         self.prob_threshold = prob_threshold
+
+        # DEBUG: verify class alignment once at initialization
+        model_classes = self.model.classes_
+        encoder_index_order = self.le.transform(self.le.classes_)
+        print(
+            "[Evaluator] class alignment:",
+            np.array_equal(model_classes, encoder_index_order),
+        )
+        if not np.array_equal(model_classes, encoder_index_order):
+            print("  model.classes_:", model_classes)
+            print("  le.classes_:", self.le.classes_)
+            print("  le.transform(le.classes_):", encoder_index_order)
 
     def predict_top_k(
             self,

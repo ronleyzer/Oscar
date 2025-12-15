@@ -1,8 +1,12 @@
-import warnings
+# ============================================================
+# main.py
+# ============================================================
+
 from pathlib import Path
 from typing import Tuple
 import pandas as pd
 from tqdm import tqdm
+import warnings
 
 from config import Config, Columns, Metrics, ModelParams
 from data_processor import DataProcessor
@@ -19,7 +23,7 @@ def main(
         test_size: float = 0.2,
         random_state: int = 42,
         top_k: int = 5,
-        prob_threshold: float = 0.5
+        prob_threshold: float = 0.01,
 ) -> None:
     """
     Main pipeline for drug-to-diagnosis prediction.
@@ -89,7 +93,7 @@ def main(
         n_jobs=-1
     )
 
-    # Train with cross-validation
+    # Train with cross-validation (no early stopping)
     cv_scores = trainer.train_with_cv(X_train, y_train, cv_folds=5)
     print(f"  ✓ CV Accuracy: {cv_scores[Metrics.ACCURACY.value]:.2%} "
           f"(±{cv_scores[Metrics.STD.value]:.2%})")
@@ -211,12 +215,5 @@ if __name__ == "__main__":
         test_size=0.2,
         random_state=42,
         top_k=5,
-        prob_threshold=0.5
+        prob_threshold=0.01,
     )
-
-
-
-
-
-
-
