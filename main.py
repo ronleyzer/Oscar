@@ -143,11 +143,13 @@ def main(
     print(f"{'=' * 70}")
     print(f"\nTrain Set:")
     print(f"  Accuracy: {train_results[Metrics.ACCURACY.value]:.2%}")
+    print(f"  Balanced Accuracy: {train_results[Metrics.BALANCED_ACCURACY.value]:.2%}")
     print(f"  Top-{top_k} Accuracy: {train_results[Metrics.TOP_K_ACC.value]:.2%}")
     print(f"  F1-Macro: {train_results[Metrics.F1_MACRO.value]:.3f}")
 
     print(f"\nTest Set:")
     print(f"  Accuracy: {test_results[Metrics.ACCURACY.value]:.2%}")
+    print(f"  Balanced Accuracy: {test_results[Metrics.BALANCED_ACCURACY.value]:.2%}")
     print(f"  Top-{top_k} Accuracy: {test_results[Metrics.TOP_K_ACC.value]:.2%}")
     print(f"  F1-Macro: {test_results[Metrics.F1_MACRO.value]:.3f}")
 

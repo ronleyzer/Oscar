@@ -72,6 +72,10 @@ class DataProcessor:
             mlb: Fitted MultiLabelBinarizer for drugs
             le: Fitted LabelEncoder for diagnoses
         """
+        df = df[df[Columns.CCS_1_DESC.value].notna()].copy()
+        df = df[~df[Columns.CCS_1_DESC.value].str.lower().str.contains('nan', na=False)].copy()
+        df = df[~df[Columns.CCS_1_DESC.value].str.lower().str.contains('unclassified', na=False)].copy()
+
         # Parse drug categories (split by delimiter)
         drug_lists = df[Columns.DRUG_CATEGORIES.value].apply(
             lambda x: [drug.strip() for drug in str(x).split(self.delimiter)]

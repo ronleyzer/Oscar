@@ -7,6 +7,7 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from sklearn.metrics import (
     accuracy_score,
+    balanced_accuracy_score,
     f1_score,
     precision_score,
     recall_score,
@@ -119,6 +120,7 @@ class Evaluator:
 
         return {
             Metrics.ACCURACY.value: accuracy_score(y_true, y_pred),
+            Metrics.BALANCED_ACCURACY.value: balanced_accuracy_score(y_true, y_pred),
             Metrics.TOP_K_ACC.value: top_k_accuracy_score(
                 y_true, y_proba, k=self.top_k
             ),

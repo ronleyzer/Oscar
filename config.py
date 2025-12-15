@@ -21,6 +21,7 @@ class Config(Enum):
 
 class Metrics(Enum):
     """Metric names for evaluation."""
+    BALANCED_ACCURACY = "balanced_accuracy"
     ACCURACY = "accuracy"
     TOP_K_ACC = "top_k_accuracy"
     F1_MACRO = "f1_macro"
